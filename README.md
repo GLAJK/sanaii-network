@@ -89,7 +89,7 @@ Supervisor: _to be added_
 - Branch per feature (`ai/…`, `backend/…`, `frontend/…`), open a pull request into `main`, and get one teammate to review.
 - Commit messages: `feat(scope): …`, `fix(scope): …`, `docs: …`, `chore: …`.
 - **Never commit** `.env` files, API keys, database dumps or real ID images (`.gitignore` already blocks `.env`).
-- Each service documents its own setup; the AI service's CI runs automatically when `ai-service/` changes.
+- Each service documents its own setup; CI (`.github/workflows/ai-service-ci.yml`) runs on every push to `main` and every pull request; wait for a green check before merging. Dependabot opens weekly update PRs.
 
 ## License
 See [LICENSE](LICENSE).
