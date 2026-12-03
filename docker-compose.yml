@@ -1,0 +1,15 @@
+# Run the whole platform locally:  docker compose up --build
+# Add the back end / front end services here as the team builds them.
+services:
+  ai-service:
+    build: ./ai-service
+    env_file: ./ai-service/.env
+    ports:
+      - "8000:8000"
+  # backend:
+  #   build: ./backend
+  #   environment:
+  #     AI_SERVICE_URL: http://ai-service:8000     # see ai-service/docs/API.md
+  #   depends_on: [ai-service]
+  # frontend:
+  #   build: ./frontend

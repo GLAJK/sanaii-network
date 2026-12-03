@@ -1,0 +1,24 @@
+# Secrets / environment (never commit)
+.env
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node (front end / back end)
+node_modules/
+dist/
+build/
+.next/
+npm-debug.log*
+
+# Editors / OS / logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
