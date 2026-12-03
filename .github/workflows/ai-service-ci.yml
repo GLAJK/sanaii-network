@@ -1,0 +1,30 @@
+name: AI service CI
+
+on:
+  push:
+    branches: [main]
+    paths: ["ai-service/**", ".github/workflows/ai-service-ci.yml"]
+  pull_request:
+    paths: ["ai-service/**", ".github/workflows/ai-service-ci.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/requirements.txt
+      - name: Install Tesseract (OCR)
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Train models (synthetic data, no OCR benchmark)
+        run: python -m sanaii_ai.train_all --fast
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
