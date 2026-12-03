@@ -1,14 +1,16 @@
-numpy>=1.26
-pandas>=2.1
-scikit-learn>=1.4
-scipy>=1.11
-joblib>=1.3
-flask>=3.0
-matplotlib>=3.8
-opencv-python-headless>=4.9
-pillow>=10.0
-pytesseract>=0.3.10      # also install the Tesseract binary: apt install tesseract-ocr (Windows: UB Mannheim installer)
+# Exact versions tested together (Python 3.12). Dependabot opens one PR per upgrade and CI tests it.
+numpy==2.5.4
+pandas==3.0.6
+scikit-learn==1.9.1
+scipy==1.18.1
+joblib==1.6.0
+flask==3.1.3
+matplotlib==3.11.2
+opencv-python-headless==5.0.0.93
+pillow==13.0.0.post1
+pytesseract==0.3.13      # also needs the Tesseract program: apt install tesseract-ocr (Windows: UB Mannheim installer)
+
 # Optional, recommended for real Arabic ID cards (Arabic-Indic digits):
-# easyocr>=1.7
-# Production server:
-# gunicorn>=21
+# easyocr
+# Production server (Linux/Docker only; the Dockerfile installs it):
+# gunicorn
