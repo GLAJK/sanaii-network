@@ -1,0 +1,94 @@
+# Dependabot version updates: weekly pull requests that keep dependencies and CI actions current.
+# Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+version: 2
+updates:
+  # AI service: Python packages (ai-service/requirements.txt)
+  - package-ecosystem: "pip"
+    directory: "/ai-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Africa/Cairo"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      python-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # AI service: Docker base image (ai-service/Dockerfile)
+  # Python version bumps are a deliberate decision (CI tests Python 3.12 and never builds the image),
+  # so only patch updates of the pinned tag are proposed.
+  - package-ecosystem: "docker"
+    directory: "/ai-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Africa/Cairo"
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # GitHub Actions used in .github/workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Africa/Cairo"
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Backend: Python packages (backend/requirements.txt)
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Africa/Cairo"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      backend-python-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Backend: Docker base image (backend/Dockerfile)
+  - package-ecosystem: "docker"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Africa/Cairo"
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # --- Front end owners: uncomment once your package.json exists ---
+  # (Dependabot reports an error for a directory without a manifest, so these stay disabled for now.)
+  # - package-ecosystem: "npm"
+  #   directory: "/frontend"
+  #   schedule: { interval: "weekly", day: "monday", time: "09:00", timezone: "Africa/Cairo" }
+  #   open-pull-requests-limit: 5
+  #   commit-message: { prefix: "chore(deps)" }
+  #   groups:
+  #     npm-minor-and-patch: { update-types: ["minor", "patch"] }
+  # - package-ecosystem: "npm"
+  #   directory: "/backend"
+  #   schedule: { interval: "weekly", day: "monday", time: "09:00", timezone: "Africa/Cairo" }
+  #   open-pull-requests-limit: 5
+  #   commit-message: { prefix: "chore(deps)" }
+  #   groups:
+  #     npm-minor-and-patch: { update-types: ["minor", "patch"] }

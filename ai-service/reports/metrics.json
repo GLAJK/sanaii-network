@@ -1,0 +1,177 @@
+{
+  "job_classifier": {
+    "n_samples": 3325,
+    "n_subcategories": 19,
+    "random_split": {
+      "subcategory_accuracy": 0.997,
+      "subcategory_macro_F1": 0.997,
+      "category_accuracy": 0.9985
+    },
+    "unseen_phrasing_split": {
+      "keyword_baseline": {
+        "subcategory_acc": 0.8074,
+        "category_acc": 0.9126
+      },
+      "ml_text_only": {
+        "subcategory_acc": 0.7116,
+        "category_acc": 0.8516
+      },
+      "hybrid_ml_plus_lexicon": {
+        "subcategory_acc": 0.8863,
+        "category_acc": 0.9768,
+        "subcategory_macro_F1": 0.8812
+      }
+    }
+  },
+  "job_matching": {
+    "n_ranking_rows": 22500,
+    "test_jobs": 300,
+    "results_same_trade_candidates": {
+      "model": {
+        "NDCG@5": 0.9574,
+        "Precision@3(rel>=2)": 0.9811,
+        "Hit@1(best)": 0.87
+      },
+      "baseline": {
+        "NDCG@5": 0.8509,
+        "Precision@3(rel>=2)": 0.8256,
+        "Hit@1(best)": 0.64
+      },
+      "random": {
+        "NDCG@5": 0.6724,
+        "Precision@3(rel>=2)": 0.5611,
+        "Hit@1(best)": 0.1767
+      }
+    },
+    "feature_importance": {
+      "category_match": 1.1234,
+      "response_min": 0.1379,
+      "bayes_rating": 0.0761,
+      "subcategory_match": 0.0688,
+      "distance_km": 0.0545,
+      "available_now": 0.0342,
+      "verified": 0.0274,
+      "completion_rate": 0.017,
+      "rating": 0.0164,
+      "urgency": 0.0105,
+      "price_gap": 0.0074,
+      "experience_years": 0.0027,
+      "price_level": 0.0009,
+      "n_reviews": 0.0008
+    }
+  },
+  "company_matching": {
+    "n_ranking_rows": 16000,
+    "test_requests": 160,
+    "results_same_trade_candidates": {
+      "model": {
+        "NDCG@5": 0.9506,
+        "Precision@3(rel>=2)": 0.9896,
+        "Hit@1(best)": 0.9
+      },
+      "baseline": {
+        "NDCG@5": 0.8711,
+        "Precision@3(rel>=2)": 0.8896,
+        "Hit@1(best)": 0.7063
+      },
+      "random": {
+        "NDCG@5": 0.6214,
+        "Precision@3(rel>=2)": 0.4875,
+        "Hit@1(best)": 0.1625
+      }
+    }
+  },
+  "price_estimation": {
+    "n_samples": 6000,
+    "model_MAE_EGP": 315.5,
+    "model_RMSE_EGP": 616.5,
+    "model_MAPE_%": 14.9,
+    "baseline_MAE_EGP(per-subcategory median)": 867.3,
+    "baseline_MAPE_%": 43.1,
+    "interval_coverage_%(target 80)": 76.5,
+    "mean_interval_width_EGP": 1041.1
+  },
+  "review_analysis": {
+    "n_samples": 6000,
+    "label_noise": "3% random label flips",
+    "model_accuracy": 0.946,
+    "baseline_accuracy": 0.7413,
+    "model_report": {
+      "abusive": {
+        "precision": 0.967,
+        "recall": 0.902,
+        "f1-score": 0.933,
+        "support": 194.0
+      },
+      "fake": {
+        "precision": 0.887,
+        "recall": 0.887,
+        "f1-score": 0.887,
+        "support": 274.0
+      },
+      "genuine": {
+        "precision": 0.958,
+        "recall": 0.97,
+        "f1-score": 0.964,
+        "support": 1032.0
+      },
+      "macro avg": {
+        "precision": 0.937,
+        "recall": 0.92,
+        "f1-score": 0.928,
+        "support": 1500.0
+      }
+    },
+    "baseline_report": {
+      "abusive": {
+        "precision": 0.992,
+        "recall": 0.66,
+        "f1-score": 0.793,
+        "support": 194.0
+      },
+      "fake": {
+        "precision": 0.371,
+        "recall": 0.288,
+        "f1-score": 0.324,
+        "support": 274.0
+      },
+      "genuine": {
+        "precision": 0.782,
+        "recall": 0.877,
+        "f1-score": 0.826,
+        "support": 1032.0
+      },
+      "macro avg": {
+        "precision": 0.715,
+        "recall": 0.608,
+        "f1-score": 0.648,
+        "support": 1500.0
+      }
+    }
+  },
+  "id_verification": {
+    "trust_score": {
+      "AUC": 0.9239,
+      "accuracy@0.5": 0.9424,
+      "share_auto_recommend_approve(>=80)": 0.882,
+      "precision_in_approve_band": 0.9673,
+      "share_manual_review(50-80)": 0.065,
+      "share_recommend_reject(<50)": 0.054
+    },
+    "format_validation": {
+      "valid_ids_checked": 2000,
+      "valid_ids_accepted": 2000,
+      "corrupted_ids_checked": 2000,
+      "corrupted_ids_rejected": 2000,
+      "corruptions": "month=13, governorate=99, 13 digits, century=1"
+    }
+  },
+  "profile_assistant": {
+    "type": "template engine + optional LLM polish (no trained model; evaluated by unit tests)"
+  },
+  "meta": {
+    "seed": 42,
+    "train_seconds": 110.7,
+    "data": "ALL SYNTHETIC - see README limitations"
+  }
+}

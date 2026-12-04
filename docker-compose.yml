@@ -1,0 +1,94 @@
+# Run the full Sanai'i Network backend + AI platform locally:
+#   docker compose up --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sanaii_db}
+      POSTGRES_USER: ${POSTGRES_USER:-sanaii_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sanaii_dev_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sanaii_user} -d ${POSTGRES_DB:-sanaii_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ai-service:
+    build: ./ai-service
+    environment:
+      SANAII_API_KEY: ${AI_SERVICE_API_KEY:-dev-internal-ai-key}
+      SANAII_ID_SALT: ${SANAII_ID_SALT:-dev-id-salt-change-in-production}
+      SANAII_REGISTRY_PATH: /app/registry/registry.json
+      PORT: "8000"
+    volumes:
+      - ai_registry_data:/app/registry
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.dev}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-docker-secret-key-change-in-production-sanaii-2026}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      POSTGRES_DB: ${POSTGRES_DB:-sanaii_db}
+      POSTGRES_USER: ${POSTGRES_USER:-sanaii_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sanaii_dev_password}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      USE_IN_MEMORY_CHANNELS: "False"
+      AI_SERVICE_URL: http://ai-service:8000
+      AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-dev-internal-ai-key}
+      ID_ENCRYPTION_KEY: ${ID_ENCRYPTION_KEY:-}
+      ID_HASH_SECRET: ${ID_HASH_SECRET:-dev-hmac-secret-change-in-production}
+      ID_IMAGE_RETENTION_DAYS: ${ID_IMAGE_RETENTION_DAYS:-30}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      MEDIA_ROOT: /app/media
+      PRIVATE_STORAGE_ROOT: /app/private_media
+    volumes:
+      - backend_media:/app/media
+      - backend_private_media:/app/private_media
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8001/api/v1/health/')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+
+  # frontend:
+  #   build: ./frontend
+
+volumes:
+  postgres_data:
+  redis_data:
+  ai_registry_data:
+  backend_media:
+  backend_private_media:
