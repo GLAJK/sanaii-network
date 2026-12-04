@@ -9,7 +9,7 @@ django-filter==24.3
 # Real-time WebSockets
 channels==4.2.0
 channels-redis==4.2.1
-daphne==4.1.2
+daphne==4.2.2
 
 # Database & Cache
 psycopg[binary]==3.2.4
