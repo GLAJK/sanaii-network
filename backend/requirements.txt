@@ -17,7 +17,7 @@ redis==5.2.1
 
 # HTTP Client & Security & Media
 httpx==0.28.1
-cryptography==44.0.2
+cryptography==50.0.2
 pillow==11.1.0
 python-dotenv==1.0.1
 whitenoise==6.8.2
