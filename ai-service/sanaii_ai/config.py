@@ -26,6 +26,12 @@ REPORT_DIR = ROOT / "reports"
 for _d in (DATA_DIR, MODEL_DIR, REPORT_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
+# SQL Server (SSMS) scripts owned by the Data team, in the repo-level data/ folder (outside ai-service/).
+# Run the schema first, then the seed rows.
+PROJECT_DATA_DIR = ROOT.parent / "data"
+SQL_SCHEMA_FILE = PROJECT_DATA_DIR / "Ssms_sani_source.sql"   # CREATE SCHEMA / CREATE TABLE
+SQL_SEED_FILE = PROJECT_DATA_DIR / "SQL_Data_Row.sql"         # synthetic seed rows (cities, categories, people)
+
 SEED = 42
 
 # ---------------------------------------------------------------------------

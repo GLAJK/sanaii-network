@@ -56,7 +56,7 @@ flowchart LR
 | [`backend/`](backend) | REST API, database, auth, chat | 🚧 to do |
 | [`frontend/`](frontend) | React web app | 🚧 to do |
 | [`design/`](design) | Figma links, wireframes, design system | 🚧 to do |
-| [`data/`](data) | Seed data and scripts | 🚧 to do |
+| [`data/`](data) | Seed data and scripts (SQL Server schema + seed rows already here) | 🚧 in progress |
 | [`docs/`](docs) | Thesis, diagrams, meeting notes | 🚧 to do |
 
 `docker-compose.yml` runs the services together (`docker compose up --build`); add each service as it is built.

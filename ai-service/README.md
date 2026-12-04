@@ -93,6 +93,12 @@ curl -s localhost:8000/estimate-price -H 'Content-Type: application/json' \
 ```
 Full contract for the back-end team: **[docs/API.md](docs/API.md)**.
 
+### Database scripts (`../data/`)
+The SQL Server scripts live in the repo-level [`data/`](../data) folder: run
+[`data/Ssms_sani_source.sql`](../data/Ssms_sani_source.sql) (schema) first, then
+[`data/SQL_Data_Row.sql`](../data/SQL_Data_Row.sql) (synthetic seed rows) in SSMS. The AI service points to them as
+`SQL_SCHEMA_FILE` and `SQL_SEED_FILE` in `sanaii_ai/config.py`, and are linked from [`ai-service/data/README.md`](data/README.md). (They are outside `ai-service/`, so they are not copied into the Docker image.)
+
 ### Configuration (`ai-service/.env`)
 | Variable | Purpose |
 |---|---|
