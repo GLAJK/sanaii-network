@@ -67,7 +67,7 @@ The platform should only accept reviews tied to a completed job; this endpoint i
 `{"national_id":"29001010100135"}` -> `{"valid":true,"birth_date":"1990-01-01","age":36,"governorate":"القاهرة","gender":"male","errors":[]}`
 
 ## POST /verify-id  (Sub-Admin review support - never auto-approves)
-`multipart/form-data` with fields: `form` (JSON string), `id_image` (file, optional), `application_id`, `commit` (`"true"` stores a **salted hash** for duplicate detection).
+`multipart/form-data` with fields: `form` (JSON string), `id_image` (file, optional), `application_id`, `commit` (`"true"` stores **salted hashes** of the ID, phone and name + birth date for duplicate detection; sending the same `application_id` again replaces its record, and an application is never flagged as a duplicate of itself).
 ```json
 {"national_id":"29001010100135","full_name":"...","birth_date":"1990-01-01","gender":"male","governorate":"القاهرة",
  "phone":"01012345678","experience_years":8,"proof_docs_count":3,"id_name_on_card":"(optional)"}

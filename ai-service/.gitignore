@@ -12,6 +12,8 @@ venv/
 
 # Sensitive runtime data: hashed-ID registry, any ID images
 models/registry.json
+models/registry.json.lock
+models/*.tmp
 uploads/
 *.jpg
 *.jpeg

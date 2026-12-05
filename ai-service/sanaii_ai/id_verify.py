@@ -14,6 +14,7 @@ import os
 import re
 import warnings
 from collections import Counter
+from contextlib import contextmanager
 from datetime import date
 from difflib import SequenceMatcher
 
@@ -217,28 +218,106 @@ def _name_sim(a: str, b: str) -> float:
     return max(SequenceMatcher(None, a, b).ratio(), jac)
 
 
+def _phone_digits(phone) -> str:
+    return re.sub(r"\D", "", to_ascii_digits(phone or ""))
+
+
+def _person_key(name, birth_date):
+    """Normalised, word-order-independent name + birth date (None if either is missing)."""
+    tokens = sorted(normalize_ar(name or "").split())
+    return f"person:{' '.join(tokens)}|{birth_date}" if tokens and birth_date else None
+
+
 class DuplicateRegistry:
-    """Stores only a salted hash of the ID plus minimal fields for fuzzy matching. Back-end can swap this for the DB."""
+    """Duplicate detection that stores ONLY salted hashes: of the national ID, of the phone number and of the
+    normalised name + birth date. No plaintext personal data is kept.
+
+    Safe with several gunicorn workers: every operation re-reads the file, and writes are file-locked and atomic.
+    Trade-off of hashing: the name match is exact after Arabic normalisation (alef/ya/ta variants, word order ignored),
+    not fuzzy. The back end's own unique constraint on the national ID stays the authoritative duplicate check."""
 
     def __init__(self, path=None):
-        self.path, self.records = path, []
-        if path and os.path.exists(path):
-            self.records = json.load(open(path, encoding="utf-8"))
+        self.path = str(path) if path else None
+        self._mem = []                                     # used when no file path is given (tests / demo)
 
-    def check(self, nid: str, name: str = "", birth_date: str = None, phone: str = None) -> dict:
+    # ---- storage ----
+    @property
+    def records(self) -> list:
+        return self._load()
+
+    def _load(self) -> list:
+        if not self.path:
+            return list(self._mem)
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                recs = json.load(f)
+        except FileNotFoundError:
+            return []
+        except json.JSONDecodeError as e:                   # fail loudly: silently resetting would drop every duplicate
+            raise ValueError("duplicate registry file is corrupt") from e
+        return [self._upgrade_legacy(r) for r in recs]
+
+    @staticmethod
+    def _upgrade_legacy(r: dict) -> dict:
+        """Early versions stored name / birth_date / phone in plaintext: convert to hashes and drop them."""
+        if "name" in r or "phone" in r or "birth_date" in r:
+            key = _person_key(r.get("name"), r.get("birth_date"))
+            r = {"application_id": r["application_id"], "id_hash": r["id_hash"],
+                 "person_hash": _hash_id(key) if key else None,
+                 "phone_hash": _hash_id("phone:" + _phone_digits(r["phone"])) if _phone_digits(r.get("phone")) else None}
+        return r
+
+    def _save(self, recs: list) -> None:
+        if not self.path:
+            self._mem = recs
+            return
+        tmp = f"{self.path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(recs, f, ensure_ascii=False)
+        os.replace(tmp, self.path)                          # atomic: readers never see a half-written file
+
+    @contextmanager
+    def _locked(self):
+        if not self.path:
+            yield
+            return
+        os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
+        with open(self.path + ".lock", "a+") as lock:
+            try:
+                import fcntl                                # Linux/macOS/Docker; on Windows (dev only) there is no lock
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            except ImportError:
+                fcntl = None
+            try:
+                yield
+            finally:
+                if fcntl:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+
+    # ---- public API ----
+    def check(self, nid: str, name: str = "", birth_date: str = None, phone: str = None,
+              ignore_application_id: str = None) -> dict:
+        """ignore_application_id: skip that application's own record (re-verification / retried request)."""
+        recs = [r for r in self._load() if r["application_id"] != ignore_application_id]
         h = _hash_id(nid) if nid else None
-        exact = [r["application_id"] for r in self.records if h and r["id_hash"] == h]
-        phone_hit = [r["application_id"] for r in self.records if phone and r.get("phone") == phone]
-        fuzzy = [r["application_id"] for r in self.records
-                 if name and r.get("name") and birth_date and r.get("birth_date") == birth_date and _name_sim(name, r["name"]) >= 0.85]
-        return {"is_duplicate": bool(exact or fuzzy), "exact_id_match": exact, "same_phone": phone_hit,
-                "same_name_and_birthdate": fuzzy}
+        key = _person_key(name, birth_date)
+        ph = _phone_digits(phone)
+        exact = [r["application_id"] for r in recs if h and r["id_hash"] == h]
+        phone_hit = [r["application_id"] for r in recs if ph and r.get("phone_hash") == _hash_id("phone:" + ph)]
+        same_person = [r["application_id"] for r in recs if key and r.get("person_hash") == _hash_id(key)]
+        return {"is_duplicate": bool(exact or same_person), "exact_id_match": exact, "same_phone": phone_hit,
+                "same_name_and_birthdate": same_person}
 
     def add(self, application_id, nid, name="", birth_date=None, phone=None):
-        self.records.append({"application_id": application_id, "id_hash": _hash_id(nid), "name": name,
-                             "birth_date": birth_date, "phone": phone})
-        if self.path:
-            json.dump(self.records, open(self.path, "w", encoding="utf-8"), ensure_ascii=False)
+        """Idempotent per application_id: adding the same application twice keeps a single record."""
+        key, ph = _person_key(name, birth_date), _phone_digits(phone)
+        rec = {"application_id": application_id, "id_hash": _hash_id(nid),
+               "person_hash": _hash_id(key) if key else None,
+               "phone_hash": _hash_id("phone:" + ph) if ph else None}
+        with self._locked():
+            recs = [r for r in self._load() if r["application_id"] != application_id]
+            recs.append(rec)
+            self._save(recs)
 
 
 # --------------------------------------------------------------------------- trust score
@@ -330,7 +409,7 @@ class TrustScorer:
 
 # --------------------------------------------------------------------------- orchestration
 def verify_application(form: dict, id_image: bytes = None, scorer: TrustScorer = None,
-                       registry: DuplicateRegistry = None, today: date = None) -> dict:
+                       registry: DuplicateRegistry = None, today: date = None, ignore_application_id: str = None) -> dict:
     """form keys: national_id, full_name, birth_date (YYYY-MM-DD), gender, governorate, phone,
     experience_years, proof_docs_count, id_name_on_card (optional)."""
     ocr = ocr_national_id(id_image) if id_image else {"ok": False, "error": "no_image_provided", "candidates": []}
@@ -338,7 +417,7 @@ def verify_application(form: dict, id_image: bytes = None, scorer: TrustScorer =
     nid = typed["national_id"] if len(typed["national_id"]) == 14 else (ocr.get("national_id") or typed["national_id"])
     parsed = parse_national_id(nid, today)
     cons = consistency_checks(parsed, form)
-    dup = registry.check(nid, form.get("full_name", ""), parsed.get("birth_date"), form.get("phone")) if registry else \
+    dup = registry.check(nid, form.get("full_name", ""), parsed.get("birth_date"), form.get("phone"), ignore_application_id) if registry else \
         {"is_duplicate": False, "exact_id_match": [], "same_phone": [], "same_name_and_birthdate": []}
     one = lambda v, default=1.0: default if v is None else float(bool(v))
     row = {
