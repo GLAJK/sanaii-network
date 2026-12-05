@@ -12,7 +12,9 @@ COPY . .
 # Train at build time so the image is self-contained (synthetic data, ~1-2 min)
 RUN python -m sanaii_ai.train_all --fast
 
-RUN useradd -m appuser && chown -R appuser /app
+# /app/registry is the mount point of the duplicate-registry volume: it must exist and belong to appuser,
+# otherwise a freshly created named volume is root-owned and the non-root user cannot write to it.
+RUN useradd -m appuser && mkdir -p /app/registry && chown -R appuser /app
 USER appuser
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request as u; u.urlopen('http://localhost:8000/health')" || exit 1

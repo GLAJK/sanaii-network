@@ -237,5 +237,94 @@ class TestApi(unittest.TestCase):
         self.assertTrue(j["parsed_id"]["valid"]); self.assertIsNotNone(j["trust"])
 
 
+class TestRegistryHardening(unittest.TestCase):
+    NID, NAME, DOB, PHONE = "29001010100135", "علي حسن محمود", "1990-01-01", "01012345678"
+
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "sub", "registry.json")      # directory does not exist yet
+
+    def test_two_workers_share_one_file_without_losing_records(self):
+        w1, w2 = DuplicateRegistry(self.path), DuplicateRegistry(self.path)   # like 2 gunicorn workers
+        w1.add("APP-1", self.NID, self.NAME, self.DOB, self.PHONE)
+        self.assertTrue(w2.check(self.NID)["is_duplicate"])                   # worker 2 sees worker 1's write
+        w2.add("APP-2", "29505050100149", "منى سمير", "1995-05-05", "01099999999")
+        self.assertEqual({r["application_id"] for r in DuplicateRegistry(self.path).records}, {"APP-1", "APP-2"})
+
+    def test_only_hashes_are_stored(self):
+        DuplicateRegistry(self.path).add("APP-1", self.NID, self.NAME, self.DOB, self.PHONE)
+        text = open(self.path, encoding="utf-8").read()
+        for plain in (self.NID, self.NAME, "علي", self.DOB, self.PHONE):
+            self.assertNotIn(plain, text)
+
+    def test_matching_ignores_word_order_and_spelling_variants(self):
+        reg = DuplicateRegistry(self.path)
+        reg.add("APP-1", self.NID, "أحمد محمود علي", self.DOB, self.PHONE)
+        hit = reg.check("29901010100777", "علي احمد محمود", self.DOB)            # other ID, same person details
+        self.assertEqual(hit["same_name_and_birthdate"], ["APP-1"]); self.assertTrue(hit["is_duplicate"])
+        self.assertFalse(reg.check("29901010100777", "علي احمد محمود", "1991-01-01")["is_duplicate"])
+        self.assertEqual(reg.check("x", phone="٠١٠١٢٣٤٥٦٧٨")["same_phone"], ["APP-1"])   # same number in Arabic-Indic digits
+        self.assertEqual(reg.check("x", phone="01099999999")["same_phone"], [])           # different number: no match
+
+    def test_add_is_idempotent_and_application_is_not_its_own_duplicate(self):
+        reg = DuplicateRegistry(self.path)
+        reg.add("APP-1", self.NID, self.NAME, self.DOB, self.PHONE)
+        reg.add("APP-1", self.NID, self.NAME, self.DOB, self.PHONE)
+        self.assertEqual(len(reg.records), 1)
+        self.assertTrue(reg.check(self.NID)["is_duplicate"])
+        self.assertFalse(reg.check(self.NID, ignore_application_id="APP-1")["is_duplicate"])
+
+    def test_legacy_plaintext_records_are_upgraded(self):
+        os.makedirs(os.path.dirname(self.path))
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump([{"application_id": "OLD-1", "id_hash": "x", "name": self.NAME, "birth_date": self.DOB, "phone": self.PHONE}], f, ensure_ascii=False)
+        reg = DuplicateRegistry(self.path)
+        self.assertEqual(reg.check("zzz", self.NAME, self.DOB, self.PHONE)["same_name_and_birthdate"], ["OLD-1"])
+        reg.add("APP-2", "29505050100149")                                       # rewriting the file drops the plaintext
+        self.assertNotIn(self.NAME, open(self.path, encoding="utf-8").read())
+
+    def test_corrupt_file_fails_loudly(self):
+        os.makedirs(os.path.dirname(self.path))
+        open(self.path, "w").write("{not json")
+        with self.assertRaises(ValueError):
+            DuplicateRegistry(self.path).check(self.NID)
+
+    def test_api_reverify_same_application_is_not_a_duplicate(self):
+        from sanaii_ai import api as api_mod
+        models = api_mod._models()
+        old, models["registry"] = models["registry"], DuplicateRegistry(self.path)
+        try:
+            c = create_app().test_client()
+            form = {"national_id": self.NID, "full_name": self.NAME, "birth_date": self.DOB, "gender": "male",
+                    "governorate": "القاهرة", "phone": self.PHONE, "experience_years": 5, "proof_docs_count": 2}
+            post = lambda app_id: c.post("/verify-id", json={"form": form, "application_id": app_id, "commit": True}).get_json()
+            self.assertFalse(post("A-1")["duplicate"]["is_duplicate"])
+            self.assertFalse(post("A-1")["duplicate"]["is_duplicate"])          # retried / re-verified: not flagged against itself
+            j = post("A-2")                                                      # a different application, same person
+            self.assertTrue(j["duplicate"]["is_duplicate"]); self.assertLessEqual(j["trust"]["trust_score"], 30)
+        finally:
+            models["registry"] = old
+
+
+class TestProductionGuard(unittest.TestCase):
+    def test_refuses_default_or_missing_secrets_in_production(self):
+        from unittest import mock
+        for env in ({}, {"SANAII_API_KEY": "dev-internal-ai-key", "SANAII_ID_SALT": "x" * 32},
+                    {"SANAII_API_KEY": "k" * 32, "SANAII_ID_SALT": "change-me-to-a-long-random-string"}):
+            with mock.patch.dict(os.environ, {"SANAII_ENV": "production", **env}, clear=False):
+                if not env:
+                    os.environ.pop("SANAII_API_KEY", None); os.environ.pop("SANAII_ID_SALT", None)
+                with self.assertRaises(RuntimeError):
+                    create_app()
+
+    def test_starts_in_production_with_strong_secrets_and_in_dev_without(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"SANAII_ENV": "production", "SANAII_API_KEY": "k" * 40, "SANAII_ID_SALT": "s" * 40}):
+            self.assertIsNotNone(create_app())
+        with mock.patch.dict(os.environ, {"SANAII_ENV": "dev"}):
+            self.assertIsNotNone(create_app())
+
+
 if __name__ == "__main__":
     unittest.main()

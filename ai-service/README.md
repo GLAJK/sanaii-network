@@ -47,7 +47,7 @@ flowchart LR
 
 **Human in the loop:** ID verification is *decision support only*. The Sub-Admin makes every approval decision, and hard red flags
 (invalid ID, duplicate, data contradicting the card) cap the trust score regardless of the model. The full national ID is never
-returned by the API, and only a salted hash is stored for duplicate detection.
+returned by the API, and the duplicate registry stores only salted hashes (ID, phone, name + birth date), never plaintext personal data.
 
 ## Quick start
 
@@ -104,7 +104,8 @@ The SQL Server scripts live in the repo-level [`data/`](../data) folder: run
 |---|---|
 | `SANAII_API_KEY` | if set, every request except `/health` must send `X-API-Key` |
 | `SANAII_ID_SALT` | secret salt for hashing national IDs (**required in production**; a warning is raised if missing) |
-| `SANAII_REGISTRY_PATH` | location of the hashed-ID duplicate registry |
+| `SANAII_REGISTRY_PATH` | location of the duplicate registry (hashes only; safe with several workers; the directory must be writable, which `docker-compose` handles with a volume) |
+| `SANAII_ENV` | set to `production` on the server: the service refuses to start with a missing or default `SANAII_API_KEY` / `SANAII_ID_SALT` |
 | `TESSERACT_CMD` | full path to `tesseract.exe` (Windows only, when not on PATH) |
 | `ANTHROPIC_API_KEY`, `SANAII_LLM_MODEL` | optional LLM polishing for profile bios |
 

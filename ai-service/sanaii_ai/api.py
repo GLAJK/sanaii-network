@@ -51,7 +51,19 @@ def _fill_location(d: dict, what="job"):
             raise ApiError(f"{what}: provide lat/lon or a known city ({', '.join(CITIES)})")
 
 
+def check_production_config() -> None:
+    """With SANAII_ENV=production the service refuses to start on missing or default secrets
+    (an open API or a guessable ID salt must never reach a real deployment)."""
+    if os.environ.get("SANAII_ENV", "dev").strip().lower() != "production":
+        return
+    weak = [name for name in ("SANAII_API_KEY", "SANAII_ID_SALT")
+            if not os.environ.get(name) or os.environ[name].startswith(("change-me", "dev-"))]
+    if weak:
+        raise RuntimeError("Refusing to start with SANAII_ENV=production: set strong, non-default values for " + ", ".join(weak))
+
+
 def create_app() -> Flask:
+    check_production_config()
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
     app.json.ensure_ascii = False
@@ -179,7 +191,7 @@ def create_app() -> Flask:
             d = body(); form, image, app_id, commit = d.get("form", d), None, d.get("application_id"), bool(d.get("commit"))
         _need(form, "national_id", "full_name")
         m = _models()
-        res = verify_application(form, image, m["trust"], m["registry"])
+        res = verify_application(form, image, m["trust"], m["registry"], ignore_application_id=app_id)
         if commit and app_id and res["parsed_id"]["valid"]:
             m["registry"].add(app_id, res["parsed_id"]["national_id"], form.get("full_name", ""),
                               res["parsed_id"].get("birth_date"), form.get("phone"))
