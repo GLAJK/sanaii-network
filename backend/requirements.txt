@@ -16,7 +16,7 @@ Twisted==26.10.0
 
 # Database & Cache
 psycopg[binary]==3.3.9
-redis==5.2.1
+redis==8.2.0
 
 # HTTP Client & Security & Media
 httpx==0.29.0
