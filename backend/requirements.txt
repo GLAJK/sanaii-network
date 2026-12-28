@@ -10,12 +10,12 @@ django-filter==26.2
 channels==4.3.2
 channels-redis==4.3.0
 daphne==4.2.3
-autobahn==26.11.2
+autobahn==26.12.1
 pyOpenSSL==26.5.1
 Twisted==26.10.0
 
 # Database & Cache
-psycopg[binary]==3.3.9
+psycopg[binary]==3.3.11
 redis==5.2.1
 
 # HTTP Client & Security & Media
